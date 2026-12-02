@@ -1,0 +1,8 @@
+{
+  "name": "Remix BINGO Party Online2",
+  "description": "เกม BINGO 5×5 เปลื่ยน Firebase  2Arlaa ชื่อ Bingo2",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

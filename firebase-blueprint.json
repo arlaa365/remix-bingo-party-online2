@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile linked to Firebase Auth UID for Bingo Party.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name used to prefill Bingo player name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Auth.",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Personal Bingo round result saved under the authenticated user's profile.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Record identifier matching the document ID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this record.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Bingo room code for the round.",
+          "pattern": "^[A-Z0-9]{4,8}$",
+          "maxLength": 8
+        },
+        "roundNumber": {
+          "type": "integer",
+          "description": "Round number in the Bingo room."
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Player name used in the Bingo room.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "description": "Role played in the round.",
+          "enum": ["host", "player", "spectator"],
+          "maxLength": 16
+        },
+        "isWinner": {
+          "type": "boolean",
+          "description": "Whether this player won the round."
+        },
+        "patternLabel": {
+          "type": "string",
+          "description": "Winning pattern description if won.",
+          "maxLength": 160
+        },
+        "drawnCount": {
+          "type": "integer",
+          "description": "Total numbers drawn in the round (0-75)."
+        },
+        "wonAtDrawCount": {
+          "type": "integer",
+          "description": "Draw count when the player won (0-75)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when match record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when match record was updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "roomCode",
+        "roundNumber",
+        "playerName",
+        "role",
+        "isWinner",
+        "drawnCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomRoundSummary": {
+      "title": "RoomRoundSummary",
+      "description": "Non-financial per-room, per-round player and board count summary for the host.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Deterministic summary ID (<ROOMCODE>_r<ROUND>) matching the document ID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the host who owns this summary record.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Bingo room code.",
+          "pattern": "^[A-Z0-9]{4,8}$",
+          "maxLength": 8
+        },
+        "roundNumber": {
+          "type": "integer",
+          "description": "Round number in the room (1-10000)."
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Number of competing players in this round (0-500)."
+        },
+        "boardCount": {
+          "type": "integer",
+          "description": "Total number of competing Bingo boards in this round (0-5000)."
+        },
+        "winners": {
+          "type": "array",
+          "description": "Bounded list of round winners and their winning BINGO patterns (max 30)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when round summary was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when round summary was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "roomCode",
+        "roundNumber",
+        "playerCount",
+        "boardCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/matchRecords/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/MatchRecord"
+      },
+      "description": "Owner-only personal Bingo round history records nested under the parent user profile."
+    },
+    "/users/{userId}/roomRoundSummaries/{summaryId}": {
+      "schema": {
+        "$ref": "#/entities/RoomRoundSummary"
+      },
+      "description": "Owner-only non-financial room round count summaries (round, player count, board count) nested under the host user profile."
+    }
+  }
+}
