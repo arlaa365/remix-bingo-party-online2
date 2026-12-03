@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   History,
+  Medal,
   RotateCcw,
   ShieldCheck,
   Star,
@@ -19,6 +20,7 @@ import {
   formatBingoCall,
   formatCountdownTime,
   type GameStatus,
+  type MemberRole,
   type PastRoundWinnerSummary,
   type PublicPlayer,
   type ReadyCountdownState,
@@ -37,6 +39,7 @@ interface WinnerModalProps {
   status: GameStatus;
   isHost: boolean;
   myId: string;
+  myRole?: MemberRole;
   mode?: WinnerModalMode;
   readyCountdown?: ReadyCountdownState;
   onRestartGame: () => void;
@@ -68,12 +71,20 @@ export function WinnerModal({
   status,
   isHost,
   myId,
+  myRole,
   mode = 'auto',
   readyCountdown,
   onRestartGame,
   onClose,
 }: WinnerModalProps) {
   const hasCurrentWinners = winners.length > 0;
+  const resolvedMyRole: MemberRole =
+    myRole ??
+    players.find((p) => p.id === myId)?.role ??
+    (isHost ? 'host' : 'player');
+  const isCompetingPlayer = !isHost && resolvedMyRole === 'player';
+  const didIWinCurrentRound =
+    isCompetingPlayer && winners.some((w) => w.playerId === myId);
 
   const sortedPastRounds = useMemo(() => {
     const seen = new Set<number>();
@@ -163,9 +174,15 @@ export function WinnerModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  // Celebratory confetti on live win pop-up (respects reduced motion)
+  // Celebratory confetti on live win pop-up (suppressed for non-winner competing players; respects reduced motion)
   useEffect(() => {
-    if (mode === 'history' || !hasCurrentWinners) return;
+    if (
+      mode === 'history' ||
+      !hasCurrentWinners ||
+      (isCompetingPlayer && !didIWinCurrentRound)
+    ) {
+      return;
+    }
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -194,7 +211,7 @@ export function WinnerModal({
     }, 320);
 
     return () => clearTimeout(t1);
-  }, [mode, hasCurrentWinners]);
+  }, [mode, hasCurrentWinners, isCompetingPlayer, didIWinCurrentRound]);
 
   const roundSwitcherRef = useRef<HTMLDivElement | null>(null);
   const activeRoundButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -249,18 +266,24 @@ export function WinnerModal({
   const displayRoundNumber = selectedWinner.roundNumber ?? viewingPastRound ?? currentRoundNumber;
   const didIWinSelected = selectedWinner.playerId === myId;
   const didIWinRound = !isHost && activeWinners.some((w) => w.playerId === myId);
+  const isNonWinnerCompetitor =
+    isCompetingPlayer && !isViewingPast && !didIWinRound && hasCurrentWinners;
 
   const modalTitle = isViewingPast
     ? `ประวัติผู้ชนะ BINGO (รอบที่ ${displayRoundNumber})`
     : mode === 'self' || (didIWinRound && !isHost && mode !== 'history')
       ? 'ยินดีด้วย! คุณ BINGO แล้ว'
-      : 'มีผู้เล่น BINGO แล้ว!';
+      : isNonWinnerCompetitor
+        ? 'จบรอบการแข่งขัน'
+        : 'มีผู้เล่น BINGO แล้ว!';
 
   const modalSubtitle = isViewingPast
     ? 'ข้อมูลตารางที่ชนะจากรอบก่อนหน้า'
     : mode === 'self'
       ? `ขอแสดงความยินดีในรอบที่ ${displayRoundNumber}`
-      : `ขอแสดงความยินดีกับผู้ชนะรอบที่ ${displayRoundNumber}`;
+      : isNonWinnerCompetitor
+        ? 'เสียดาย รอบนี้ยังไม่ใช่ผู้ชนะ'
+        : `ขอแสดงความยินดีกับผู้ชนะรอบที่ ${displayRoundNumber}`;
 
   const winningLines = useMemo(
     () =>
@@ -292,23 +315,53 @@ export function WinnerModal({
       aria-labelledby="winner-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 sm:p-4 backdrop-blur-xs"
     >
-      <div className="animate-pop-in relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+      <div
+        data-winner-theme={isNonWinnerCompetitor ? 'silver-non-winner' : 'gold-winner'}
+        className={`animate-pop-in relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl shadow-2xl ${
+          isNonWinnerCompetitor
+            ? 'border border-slate-300 bg-gradient-to-b from-slate-100 via-white to-slate-100/95 ring-1 ring-slate-300/70'
+            : 'border border-slate-200 bg-white'
+        }`}
+      >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 pt-5 pb-4 sm:px-6">
+        <div
+          className={`flex items-start justify-between gap-3 border-b px-5 pt-5 pb-4 sm:px-6 ${
+            isNonWinnerCompetitor
+              ? 'border-slate-200 bg-gradient-to-r from-slate-200/85 via-slate-100 to-zinc-200/75'
+              : 'border-slate-100'
+          }`}
+        >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-xs">
-              <Trophy className="h-6 w-6" aria-hidden="true" />
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs ${
+                isNonWinnerCompetitor
+                  ? 'border border-slate-300 bg-gradient-to-br from-slate-300 via-slate-200 to-slate-400 text-slate-700'
+                  : 'bg-amber-400 text-slate-950'
+              }`}
+            >
+              {isNonWinnerCompetitor ? (
+                <Medal className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Trophy className="h-6 w-6" aria-hidden="true" />
+              )}
             </div>
             <div className="min-w-0">
               <h2
                 id="winner-modal-title"
-                className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900"
+                className={`font-display text-xl sm:text-2xl font-extrabold tracking-tight ${
+                  isNonWinnerCompetitor ? 'text-slate-800' : 'text-slate-900'
+                }`}
               >
                 {modalTitle}
               </h2>
               <p className="text-xs sm:text-sm font-medium text-slate-600 tabular-nums">
                 {modalSubtitle}
-                <span aria-hidden="true" className="mx-1.5 text-slate-300">·</span>
+                <span
+                  aria-hidden="true"
+                  className={`mx-1.5 ${isNonWinnerCompetitor ? 'text-slate-400' : 'text-slate-300'}`}
+                >
+                  ·
+                </span>
                 <span>รอบที่ {displayRoundNumber}</span>
               </p>
             </div>
@@ -318,7 +371,11 @@ export function WinnerModal({
             type="button"
             onClick={onClose}
             aria-label="ปิด"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors cursor-pointer"
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+              isNonWinnerCompetitor
+                ? 'border-slate-300 bg-white/90 text-slate-600 hover:bg-slate-200/70 hover:text-slate-800'
+                : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+            }`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -432,15 +489,29 @@ export function WinnerModal({
           )}
 
           {/* Winner Summary Info */}
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-left">
+          <div
+            className={`rounded-2xl border px-4 py-3 text-left ${
+              isNonWinnerCompetitor
+                ? 'border-slate-300 bg-slate-100/90'
+                : 'border-amber-200 bg-amber-50/70'
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+              <p
+                className={`font-display text-lg sm:text-xl font-extrabold ${
+                  isNonWinnerCompetitor ? 'text-slate-800' : 'text-slate-900'
+                }`}
+              >
                 {selectedWinner.playerName} — ตารางที่ {selectedWinner.boardNumber ?? 1}
                 {didIWinSelected && (
                   <span className="ml-1.5 text-sm font-semibold text-blue-700">(คุณ)</span>
                 )}
               </p>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+              <span
+                className={`inline-flex items-center gap-1 text-xs font-bold ${
+                  isNonWinnerCompetitor ? 'text-slate-600' : 'text-emerald-700'
+                }`}
+              >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>เซิร์ฟเวอร์ยืนยันผลแล้ว</span>
               </span>
@@ -450,31 +521,59 @@ export function WinnerModal({
               <span>รอบที่ {displayRoundNumber}</span>
               {typeof selectedWinner.winningNumber === 'number' && (
                 <>
-                  <span aria-hidden="true" className="text-amber-400">·</span>
+                  <span
+                    aria-hidden="true"
+                    className={isNonWinnerCompetitor ? 'text-slate-400' : 'text-amber-400'}
+                  >
+                    ·
+                  </span>
                   <span>
                     เลขที่ออก:{' '}
-                    <strong className="font-mono text-blue-700">
+                    <strong
+                      className={`font-mono ${
+                        isNonWinnerCompetitor ? 'text-slate-800' : 'text-blue-700'
+                      }`}
+                    >
                       {formatBingoCall(selectedWinner.winningNumber)}
                     </strong>
                   </span>
                 </>
               )}
-              <span aria-hidden="true" className="text-amber-400">·</span>
+              <span
+                aria-hidden="true"
+                className={isNonWinnerCompetitor ? 'text-slate-400' : 'text-amber-400'}
+              >
+                ·
+              </span>
               <span>สุ่มไปแล้ว {effectiveDrawnCount} / 75 ตัว</span>
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-semibold text-amber-950">แนวที่ชนะ:</span>
+              <span
+                className={`font-semibold ${
+                  isNonWinnerCompetitor ? 'text-slate-700' : 'text-amber-950'
+                }`}
+              >
+                แนวที่ชนะ:
+              </span>
               {winningLines.map((line, idx) => (
                 <span
                   key={`${line.patternType}-${line.patternLabel}-${idx}`}
-                  className="inline-flex items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-200/90 to-yellow-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-950 shadow-2xs"
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-extrabold shadow-2xs ${
+                    isNonWinnerCompetitor
+                      ? 'border-slate-300 bg-gradient-to-r from-slate-200 to-zinc-100 text-slate-800'
+                      : 'border-amber-400 bg-gradient-to-r from-amber-200/90 to-yellow-100 text-amber-950'
+                  }`}
                 >
                   {line.patternLabel}
                 </span>
               ))}
               {winningLines.length > 1 && (
-                <span className="inline-flex items-center rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                <span
+                  className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white ${
+                    isNonWinnerCompetitor ? 'bg-slate-600' : 'bg-amber-600'
+                  }`}
+                >
                   {winningLines.length} แนวพร้อมกัน
                 </span>
               )}
@@ -487,13 +586,21 @@ export function WinnerModal({
               role="region"
               aria-readonly="true"
               aria-label={`ตาราง BINGO 5 คูณ 5 ที่ชนะของ ${selectedWinner.playerName} ตารางที่ ${selectedWinner.boardNumber}`}
-              className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4 select-none"
+              className={`rounded-2xl border p-3 sm:p-4 select-none ${
+                isNonWinnerCompetitor
+                  ? 'border-slate-300 bg-slate-100/75'
+                  : 'border-slate-200 bg-slate-50/60'
+              }`}
             >
               <div className="mb-1.5 grid grid-cols-5 gap-1.5">
                 {BINGO_LETTERS.map((letter, colIdx) => (
                   <div
                     key={letter}
-                    className={`font-display flex h-8 items-center justify-center rounded-lg text-sm font-extrabold ${COLUMN_HEADER_STYLES[colIdx]}`}
+                    className={`font-display flex h-8 items-center justify-center rounded-lg text-sm font-extrabold ${
+                      isNonWinnerCompetitor
+                        ? 'bg-slate-600 text-white'
+                        : COLUMN_HEADER_STYLES[colIdx]
+                    }`}
                   >
                     {letter}
                   </div>
@@ -512,7 +619,18 @@ export function WinnerModal({
                     const colTheme = COLUMN_MARKED_STYLES[cIdx];
 
                     let cellClasses = 'border-slate-200 bg-white text-slate-700';
-                    if (isWinningCell) {
+                    if (isNonWinnerCompetitor) {
+                      if (isWinningCell) {
+                        cellClasses =
+                          'border-2 border-slate-500 bg-gradient-to-br from-slate-300 via-zinc-100 to-slate-300 text-slate-900 ring-2 ring-slate-400/90 ring-offset-1 shadow-md z-10 bingo-winning-cell';
+                      } else if (isFree) {
+                        cellClasses = 'border-slate-300 bg-slate-200 text-slate-700';
+                      } else if (isMarkedAtWin) {
+                        cellClasses = 'border-slate-300 bg-slate-200/75 text-slate-800';
+                      } else {
+                        cellClasses = 'border-slate-200 bg-white text-slate-500';
+                      }
+                    } else if (isWinningCell) {
                       cellClasses =
                         'border-2 border-amber-500 bg-gradient-to-br from-amber-300 via-yellow-100 to-amber-300 text-slate-950 ring-2 ring-amber-500/90 ring-offset-1 shadow-md z-10 bingo-winning-cell';
                     } else if (isFree) {
@@ -541,22 +659,32 @@ export function WinnerModal({
                         {isWinningCell && (
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-amber-600 ring-1 ring-white"
+                            className={`pointer-events-none absolute top-0.5 right-0.5 h-2 w-2 rounded-full ring-1 ring-white ${
+                              isNonWinnerCompetitor ? 'bg-slate-600' : 'bg-amber-600'
+                            }`}
                           />
                         )}
                         {isFree ? (
                           <>
                             <Star
                               className={`h-4 w-4 mb-0.5 ${
-                                isWinningCell
-                                  ? 'fill-amber-700 text-amber-800'
-                                  : 'fill-[#243047] text-[#243047]'
+                                isNonWinnerCompetitor
+                                  ? isWinningCell
+                                    ? 'fill-slate-700 text-slate-800'
+                                    : 'fill-slate-600 text-slate-600'
+                                  : isWinningCell
+                                    ? 'fill-amber-700 text-amber-800'
+                                    : 'fill-[#243047] text-[#243047]'
                               }`}
                               aria-hidden="true"
                             />
                             <span
                               className={`font-display text-[10px] font-extrabold leading-none ${
-                                isWinningCell ? 'text-amber-950' : ''
+                                isWinningCell
+                                  ? isNonWinnerCompetitor
+                                    ? 'text-slate-900'
+                                    : 'text-amber-950'
+                                  : ''
                               }`}
                             >
                               FREE
@@ -570,14 +698,18 @@ export function WinnerModal({
                             {isWinningCell ? (
                               <span
                                 aria-hidden="true"
-                                className="mt-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-700 text-white ring-1 ring-white/80"
+                                className={`mt-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-white ring-1 ring-white/80 ${
+                                  isNonWinnerCompetitor ? 'bg-slate-700' : 'bg-amber-700'
+                                }`}
                               >
                                 <Check className="h-2.5 w-2.5 stroke-[3]" />
                               </span>
                             ) : isMarkedAtWin ? (
                               <span
                                 aria-hidden="true"
-                                className={`mt-1 inline-flex h-4 w-4 items-center justify-center rounded-full ${colTheme.badge}`}
+                                className={`mt-1 inline-flex h-4 w-4 items-center justify-center rounded-full ${
+                                  isNonWinnerCompetitor ? 'bg-slate-500 text-white' : colTheme.badge
+                                }`}
                               >
                                 <Check className="h-2.5 w-2.5 stroke-[3]" />
                               </span>
@@ -592,12 +724,32 @@ export function WinnerModal({
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-amber-950">
-                    <span className="inline-block h-3.5 w-3.5 rounded-xs border-2 border-amber-500 bg-gradient-to-br from-amber-300 to-yellow-100 ring-1 ring-amber-400" />
-                    <span>ช่องแนว BINGO (ไฮไลต์สีทอง)</span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-bold ${
+                      isNonWinnerCompetitor ? 'text-slate-800' : 'text-amber-950'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-xs border-2 ring-1 ${
+                        isNonWinnerCompetitor
+                          ? 'border-slate-500 bg-gradient-to-br from-slate-300 to-zinc-100 ring-slate-400'
+                          : 'border-amber-500 bg-gradient-to-br from-amber-300 to-yellow-100 ring-amber-400'
+                      }`}
+                    />
+                    <span>
+                      {isNonWinnerCompetitor
+                        ? 'ช่องแนว BINGO (ไฮไลต์สีเงิน)'
+                        : 'ช่องแนว BINGO (ไฮไลต์สีทอง)'}
+                    </span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3 w-3 rounded-xs border border-blue-300 bg-[#E8F0FF]" />
+                    <span
+                      className={`inline-block h-3 w-3 rounded-xs border ${
+                        isNonWinnerCompetitor
+                          ? 'border-slate-300 bg-slate-200'
+                          : 'border-blue-300 bg-[#E8F0FF]'
+                      }`}
+                    />
                     <span>ทำเครื่องหมาย ณ จังหวะชนะ</span>
                   </span>
                 </div>
@@ -612,7 +764,13 @@ export function WinnerModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
+        <div
+          className={`space-y-2.5 border-t px-5 py-4 sm:px-6 ${
+            isNonWinnerCompetitor
+              ? 'border-slate-200 bg-slate-100/90'
+              : 'border-slate-100 bg-slate-50/70'
+          }`}
+        >
           {isHost && !isViewingPast && status === 'finished' && (
             <div
               data-testid="winner-modal-ready-status"
@@ -679,7 +837,13 @@ export function WinnerModal({
                 <span>{status === 'finished' ? 'เริ่มรอบถัดไป' : 'เตรียมรอบใหม่'}</span>
               </button>
             ) : !isHost && status === 'finished' && !isViewingPast ? (
-              <div className="flex flex-1 items-center justify-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-medium text-slate-600">
+              <div
+                className={`flex flex-1 items-center justify-center rounded-xl px-4 py-2.5 text-xs font-medium ${
+                  isNonWinnerCompetitor
+                    ? 'border border-slate-200 bg-white/85 text-slate-600'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
                 รอผู้เล่นทุกคนกดพร้อมเพื่อให้เจ้าของห้องเริ่มรอบถัดไป
               </div>
             ) : (
@@ -689,7 +853,11 @@ export function WinnerModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                isNonWinnerCompetitor
+                  ? 'border-slate-600 bg-slate-700 text-white hover:bg-slate-800'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+              }`}
             >
               <span>ปิด</span>
             </button>

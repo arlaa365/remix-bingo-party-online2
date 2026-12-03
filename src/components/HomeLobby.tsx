@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PlusCircle, LogIn, Users, ShieldCheck, Sparkles, AlertCircle, Trophy, History } from 'lucide-react';
+import { PlusCircle, LogIn, Users, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
 import { BINGO_LETTERS, DEFAULT_MAX_PLAYERS, type RoomSettings } from '../types/bingo';
-import type { FirebaseMatchRecord } from './FirebaseProvider';
 
 interface HomeLobbyProps {
   initialRoomCode?: string;
   initialName?: string;
-  firebaseUserName?: string | null;
-  matchRecords?: FirebaseMatchRecord[];
   loading: boolean;
   error: string | null;
   onClearError?: () => void;
@@ -26,8 +23,6 @@ const TILE_COLORS = [
 export function HomeLobby({
   initialRoomCode = '',
   initialName = '',
-  firebaseUserName = null,
-  matchRecords = [],
   loading,
   error,
   onClearError,
@@ -107,7 +102,7 @@ export function HomeLobby({
   };
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
+    <main className="mx-auto max-w-7xl px-4 pt-8 pb-10 sm:px-6 lg:pt-12 lg:pb-14">
       {/* Hero Split */}
       <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
         {/* Left Column: Party Brand & Value */}
@@ -464,57 +459,6 @@ export function HomeLobby({
           </div>
         </section>
       </div>
-
-      {firebaseUserName && matchRecords.length > 0 && (
-        <section
-          aria-label="ประวัติการเล่นล่าสุดของคุณ"
-          className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-7"
-        >
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <History className="h-5 w-5 text-blue-600" aria-hidden="true" />
-              <h2 className="font-display text-lg font-bold text-slate-900">
-                ประวัติการเล่นล่าสุด ({firebaseUserName})
-              </h2>
-            </div>
-            <span className="text-xs font-medium text-slate-500">
-              ซิงก์จาก Firestore
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {matchRecords.slice(0, 6).map((rec) => (
-              <div
-                key={rec.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-slate-900">
-                      {rec.roomCode}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      รอบที่ {rec.roundNumber}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-600">
-                    {rec.playerName} · ออกเลข {rec.drawnCount} ครั้ง
-                  </p>
-                </div>
-                {rec.isWinner ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">
-                    <Trophy className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-                    <span>ชนะ</span>
-                  </span>
-                ) : (
-                  <span className="shrink-0 text-xs font-semibold text-slate-500">
-                    {rec.role === 'host' ? 'ผู้ควบคุม' : rec.role === 'spectator' ? 'ผู้ชม' : 'ผู้เล่น'}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }

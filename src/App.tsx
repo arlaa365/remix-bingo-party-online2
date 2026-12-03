@@ -136,7 +136,6 @@ export default function App() {
     profileReady: firebaseProfileReady,
     authLoading: firebaseAuthLoading,
     authError: firebaseAuthError,
-    matchRecords: firebaseMatchRecords,
     roomRoundSummaries,
     clearAuthError,
     signInWithEmail,
@@ -1427,6 +1426,7 @@ export default function App() {
         status={gameState.status}
         isHost={gameState.me.isHost}
         myId={gameState.me.id}
+        myRole={gameState.me.role}
         mode={winnerModalMode}
         onRestartGame={handleRestartGame}
         onClose={handleCloseWinnerModal}
@@ -1539,8 +1539,6 @@ export default function App() {
             <HomeLobby
               initialRoomCode={urlRoomCode}
               initialName={firebaseUserName ?? ''}
-              firebaseUserName={firebaseUserName}
-              matchRecords={firebaseMatchRecords}
               loading={loading}
               error={lobbyError}
               onClearError={() => setLobbyError(null)}
